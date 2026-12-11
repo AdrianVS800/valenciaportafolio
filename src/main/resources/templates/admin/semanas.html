@@ -42,8 +42,8 @@
       </ul>
 
       <form class="formulario subida" th:action="@{/admin/semanas/{n}/documentos(n=${s.numero},_csrf=${_csrf.token})}" method="post" enctype="multipart/form-data">
-        <label>Subir documentos (Word, PDF, Excel, ZIP o APK)
-          <input type="file" name="archivos" multiple required accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.zip,.apk">
+        <label>Subir archivos de cualquier formato (máximo 100 MB por archivo)
+          <input type="file" name="archivos" multiple required>
         </label>
         <label>Título (opcional, solo si subes un archivo)
           <input type="text" name="titulo" maxlength="120" placeholder="Si lo dejas vacío se usa el nombre del archivo">

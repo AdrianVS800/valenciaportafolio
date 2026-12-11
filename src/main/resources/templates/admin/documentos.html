@@ -10,15 +10,10 @@
 
   <form class="card formulario ancho" th:action="@{/admin/documentos(_csrf=${_csrf.token})}" method="post" enctype="multipart/form-data">
     <label>Título del documento <input type="text" name="titulo" required maxlength="120"></label>
-    <fieldset>
-      <legend>Tipo de documento</legend>
-      <label class="opcion"><input type="radio" name="tipo" value="PDF" checked> PDF</label>
-      <label class="opcion"><input type="radio" name="tipo" value="Word"> Word</label>
-      <label class="opcion"><input type="radio" name="tipo" value="Excel"> Excel</label>
-      <label class="opcion"><input type="radio" name="tipo" value="ZIP"> ZIP</label>
-      <label class="opcion"><input type="radio" name="tipo" value="APK"> APK</label>
-    </fieldset>
-    <label>Archivo <input type="file" name="archivo" required accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.zip,.apk"></label>
+    <label>Archivo (cualquier formato, máximo 100 MB)
+      <input type="file" name="archivo" required>
+    </label>
+    <p class="suave">El tipo se detecta automáticamente. Se admiten TXT, PDF, ZIP, APK, imágenes, código y otros formatos.</p>
     <label>Asignar a semana
       <select name="semana">
         <option value="">Sin semana</option>

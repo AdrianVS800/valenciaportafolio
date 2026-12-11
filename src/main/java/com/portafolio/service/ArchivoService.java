@@ -36,6 +36,28 @@ public class ArchivoService {
         return new Guardado(nombre, original);
     }
 
+    /** Evidencias: cualquier formato, sin usar su extension como ruta de almacenamiento. */
+    public Guardado guardarDocumento(MultipartFile f) throws IOException {
+        if (f == null || f.getOriginalFilename() == null || f.getOriginalFilename().isBlank())
+            throw new IllegalArgumentException("Selecciona un archivo.");
+        String ruta = f.getOriginalFilename().replace('\\', '/');
+        String original = ruta.substring(ruta.lastIndexOf('/') + 1);
+        if (original.isBlank() || original.equals(".") || original.equals("..")
+                || original.length() > 255 || original.codePoints().anyMatch(Character::isISOControl))
+            throw new IllegalArgumentException("Nombre de archivo no valido (maximo 255 caracteres).");
+        if (f.getSize() > 100L * 1024 * 1024)
+            throw new IllegalArgumentException("El archivo supera los 100 MB.");
+        String nombre = UUID.randomUUID() + ".bin";
+        Path destino = carpeta.resolve(nombre);
+        try (var entrada = f.getInputStream()) {
+            Files.copy(entrada, destino);
+        } catch (IOException e) {
+            Files.deleteIfExists(destino);
+            throw e;
+        }
+        return new Guardado(nombre, original);
+    }
+
     public void borrar(String nombre) {
         if (nombre == null || nombre.isBlank()) return;
         try {
@@ -48,9 +70,11 @@ public class ArchivoService {
         Path p = carpeta.resolve(guardado).normalize();
         if (!p.startsWith(carpeta) || !Files.exists(p)) return ResponseEntity.notFound().build();
         Resource recurso = new UrlResource(p.toUri());
-        MediaType tipo = MediaTypeFactory.getMediaType(recurso).orElse(MediaType.APPLICATION_OCTET_STREAM);
+        MediaType tipo = adjunto ? MediaType.APPLICATION_OCTET_STREAM
+                : MediaTypeFactory.getMediaType(recurso).orElse(MediaType.APPLICATION_OCTET_STREAM);
         ContentDisposition cd = (adjunto ? ContentDisposition.attachment() : ContentDisposition.inline())
                 .filename(original, StandardCharsets.UTF_8).build();
-        return ResponseEntity.ok().contentType(tipo).header(HttpHeaders.CONTENT_DISPOSITION, cd.toString()).body(recurso);
+        return ResponseEntity.ok().contentType(tipo).header(HttpHeaders.CONTENT_DISPOSITION, cd.toString())
+                .header("X-Content-Type-Options", "nosniff").body(recurso);
     }
 }

@@ -22,9 +22,19 @@ import java.util.*;
 @RequestMapping("/admin")
 public class AdminController {
 
-    private static final Map<String, List<String>> EXT = Map.of(
-            "PDF", List.of("pdf"), "Word", List.of("doc", "docx"), "Excel", List.of("xls", "xlsx", "csv"),
-            "ZIP", List.of("zip"), "APK", List.of("apk"));
+    private static final Map<String, List<String>> EXT = Map.ofEntries(
+            Map.entry("PDF", List.of("pdf")),
+            Map.entry("Word", List.of("doc", "docx", "odt", "rtf")),
+            Map.entry("Excel", List.of("xls", "xlsx", "csv", "ods")),
+            Map.entry("PPT", List.of("ppt", "pptx", "odp")),
+            Map.entry("ZIP", List.of("zip", "rar", "7z", "tar", "gz", "bz2", "xz")),
+            Map.entry("APK", List.of("apk", "aab")),
+            Map.entry("TXT", List.of("txt", "log", "md")),
+            Map.entry("Imagen", List.of("jpg", "jpeg", "png", "gif", "webp", "svg", "bmp", "ico", "heic", "avif")),
+            Map.entry("Video", List.of("mp4", "mov", "avi", "mkv", "webm", "mpeg")),
+            Map.entry("Audio", List.of("mp3", "wav", "ogg", "m4a", "flac", "aac")),
+            Map.entry("SQL", List.of("sql")),
+            Map.entry("Codigo", List.of("php", "html", "htm", "css", "js", "ts", "java", "py", "dart", "json", "xml", "yaml", "yml", "c", "cpp", "cs", "sh", "ps1")));
     private static final List<String> IMAGENES = List.of("png", "jpg", "jpeg", "webp", "gif");
     private static final Set<String> CLAVES = Set.of("nombre", "perfil_texto", "email", "github", "linkedin",
             "hab_backend", "hab_frontend", "hab_tools");
@@ -85,7 +95,7 @@ public class AdminController {
         return "redirect:/admin/semanas#semana-" + n;
     }
 
-    /** Sube uno o varios archivos (PDF, Word, Excel, ZIP o APK) directamente a una semana. El tipo se detecta por la extensión. */
+    /** Sube uno o varios archivos de cualquier formato directamente a una semana. El tipo se detecta por la extensión. */
     @PostMapping("/semanas/{n}/documentos")
     public String subirASemana(@PathVariable int n, @RequestParam("archivos") MultipartFile[] archivos,
                                @RequestParam(defaultValue = "") String titulo,
@@ -95,7 +105,7 @@ public class AdminController {
             return "redirect:/admin/semanas";
         }
         String destino = "redirect:/admin/semanas#semana-" + n;
-        List<MultipartFile> validos = Arrays.stream(archivos).filter(f -> !f.isEmpty()).toList();
+        List<MultipartFile> validos = Arrays.stream(archivos).filter(f -> f.getOriginalFilename() != null && !f.getOriginalFilename().isBlank()).toList();
         if (validos.isEmpty()) {
             fl.addFlashAttribute("error", "Selecciona al menos un archivo.");
             return destino;
@@ -105,11 +115,9 @@ public class AdminController {
         for (MultipartFile f : validos) {
             String original = nombreSeguro(f);
             try {
-                String tipo = tipoPorExtension(original);
-                if (tipo == null) throw new IllegalArgumentException(original + ": formato no permitido (usa PDF, Word, Excel, ZIP o APK).");
                 String base = original.contains(".") ? original.substring(0, original.lastIndexOf('.')) : original;
                 String t = (validos.size() == 1 && !titulo.isBlank()) ? titulo : base;
-                crearDocumento(t, tipo, f, n, "", "", borrador);
+                crearDocumento(t, f, n, "", "", borrador);
                 ok++;
             } catch (IllegalArgumentException | IOException e) {
                 fallos.add(e.getMessage());
@@ -130,7 +138,7 @@ public class AdminController {
     }
 
     @PostMapping("/documentos")
-    public String subirDocumento(@RequestParam String titulo, @RequestParam String tipo,
+    public String subirDocumento(@RequestParam String titulo,
                                  @RequestParam("archivo") MultipartFile archivo,
                                  @RequestParam(required = false) Integer semana,
                                  @RequestParam(defaultValue = "") String etiquetas,
@@ -138,9 +146,8 @@ public class AdminController {
                                  @RequestParam(defaultValue = "false") boolean borrador, RedirectAttributes fl) {
         try {
             if (titulo.isBlank()) throw new IllegalArgumentException("Escribe un título.");
-            if (!EXT.containsKey(tipo)) throw new IllegalArgumentException("Tipo de documento no válido.");
             Integer sem = (semana != null && semanas.existsById(semana)) ? semana : null;
-            crearDocumento(titulo, tipo, archivo, sem, etiquetas.trim(), descripcion.trim(), borrador);
+            crearDocumento(titulo, archivo, sem, etiquetas.trim(), descripcion.trim(), borrador);
             fl.addFlashAttribute("mensaje", borrador ? "Guardado como borrador (oculto al público)." : "Documento publicado.");
         } catch (IllegalArgumentException | IOException e) {
             fl.addFlashAttribute("error", e.getMessage());
@@ -203,13 +210,14 @@ public class AdminController {
     }
 
     // ---------- utilidades de documentos ----------
-    private Documento crearDocumento(String titulo, String tipo, MultipartFile archivo, Integer semana,
+    private Documento crearDocumento(String titulo, MultipartFile archivo, Integer semana,
                                      String etiquetas, String descripcion, boolean borrador) throws IOException {
-        ArchivoService.Guardado g = archivos.guardar(archivo, EXT.get(tipo));
+        ArchivoService.Guardado g = archivos.guardarDocumento(archivo);
         String t = titulo.trim();
         Documento d = new Documento();
+        if (t.isBlank()) t = g.original();
         d.titulo = t.length() > 120 ? t.substring(0, 120) : t;
-        d.tipo = tipo;
+        d.tipo = tipoPorExtension(g.original());
         d.nombreArchivo = g.nombre(); d.nombreOriginal = g.original(); d.tamanoBytes = archivo.getSize();
         d.semana = semana; d.etiquetas = etiquetas; d.descripcion = descripcion; d.borrador = borrador;
         try { return docs.save(d); }
@@ -222,9 +230,9 @@ public class AdminController {
     }
 
     private static String tipoPorExtension(String nombre) {
-        String ext = nombre.contains(".") ? nombre.substring(nombre.lastIndexOf('.') + 1).toLowerCase() : "";
+        String ext = nombre.contains(".") ? nombre.substring(nombre.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";
         for (Map.Entry<String, List<String>> e : EXT.entrySet()) if (e.getValue().contains(ext)) return e.getKey();
-        return null;
+        return "Archivo";
     }
 
     private static String volverA(String v) {
