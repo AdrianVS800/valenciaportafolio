@@ -15,8 +15,10 @@
       <label class="opcion"><input type="radio" name="tipo" value="PDF" checked> PDF</label>
       <label class="opcion"><input type="radio" name="tipo" value="Word"> Word</label>
       <label class="opcion"><input type="radio" name="tipo" value="Excel"> Excel</label>
+      <label class="opcion"><input type="radio" name="tipo" value="ZIP"> ZIP</label>
+      <label class="opcion"><input type="radio" name="tipo" value="APK"> APK</label>
     </fieldset>
-    <label>Archivo <input type="file" name="archivo" required accept=".pdf,.doc,.docx,.xls,.xlsx,.csv"></label>
+    <label>Archivo <input type="file" name="archivo" required accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.zip,.apk"></label>
     <label>Asignar a semana
       <select name="semana">
         <option value="">Sin semana</option>
@@ -29,6 +31,20 @@
     <div class="botones"><button class="btn oro" type="submit">Subir documento</button></div>
   </form>
 
+  <h2 style="margin-top:40px;font-size:32px">Agregar <em>enlace.</em></h2>
+  <form class="card formulario ancho" th:action="@{/admin/enlaces}" method="post">
+    <label>Título del enlace <input type="text" name="titulo" required maxlength="120" placeholder="Sistema web KOVALTEK"></label>
+    <label>Dirección web <input type="url" name="url" required maxlength="2048" placeholder="https://..."></label>
+    <label>Descripción (opcional) <textarea name="descripcion" rows="2" maxlength="2000"></textarea></label>
+    <label class="opcion"><input type="checkbox" name="borrador" value="true"> Guardar como borrador</label>
+    <label>Asignar a semana
+      <select name="semana">
+        <option value="">Sin semana</option>
+        <option th:each="s : ${semanas}" th:value="${s.numero}" th:text="${'Semana ' + s.numero}"></option>
+      </select>
+    </label>
+    <div><button class="btn oro" type="submit">Guardar enlace</button></div>
+  </form>
   <h2 style="margin-top:64px;font-size:32px">Todos los <em>documentos.</em></h2>
   <p class="suave" th:if="${#lists.isEmpty(documentos)}">Aún no has subido documentos.</p>
   <div class="tabla-wrap" th:unless="${#lists.isEmpty(documentos)}">
@@ -43,7 +59,8 @@
           <td th:text="${#temporals.format(d.fecha, 'dd/MM/yyyy')}">01/01/2026</td>
           <td><span class="badge" th:classappend="${d.borrador} ? 'borr' : 'pub'" th:text="${d.borrador ? 'Borrador' : 'Publicado'}">Publicado</span></td>
           <td class="acc">
-            <a th:href="@{/admin/archivo/{id}(id=${d.id})}">Descargar</a>
+            <a th:unless="${d.enlace}" th:href="@{/admin/archivo/{id}(id=${d.id})}">Descargar</a>
+            <a th:if="${d.enlace}" th:href="${d.url}" target="_blank" rel="noopener noreferrer">Abrir enlace ↗</a>
             <form class="inline" th:action="@{/admin/documentos/{id}/estado(id=${d.id})}" method="post"><button class="lnk" th:text="${d.borrador ? 'Publicar' : 'Ocultar'}">Ocultar</button></form>
             <form class="inline" th:action="@{/admin/documentos/{id}/eliminar(id=${d.id})}" method="post" onsubmit="return confirm('¿Eliminar este documento?')"><button class="lnk peligro">Eliminar</button></form>
           </td>

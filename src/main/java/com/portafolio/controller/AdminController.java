@@ -13,6 +13,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
+import java.net.URI;
 import java.security.Principal;
 import java.util.*;
 
@@ -22,7 +23,8 @@ import java.util.*;
 public class AdminController {
 
     private static final Map<String, List<String>> EXT = Map.of(
-            "PDF", List.of("pdf"), "Word", List.of("doc", "docx"), "Excel", List.of("xls", "xlsx", "csv"));
+            "PDF", List.of("pdf"), "Word", List.of("doc", "docx"), "Excel", List.of("xls", "xlsx", "csv"),
+            "ZIP", List.of("zip"), "APK", List.of("apk"));
     private static final List<String> IMAGENES = List.of("png", "jpg", "jpeg", "webp", "gif");
     private static final Set<String> CLAVES = Set.of("nombre", "perfil_texto", "email", "github", "linkedin",
             "hab_backend", "hab_frontend", "hab_tools");
@@ -83,7 +85,7 @@ public class AdminController {
         return "redirect:/admin/semanas#semana-" + n;
     }
 
-    /** Sube uno o varios archivos (PDF, Word o Excel) directamente a una semana. El tipo se detecta por la extensión. */
+    /** Sube uno o varios archivos (PDF, Word, Excel, ZIP o APK) directamente a una semana. El tipo se detecta por la extensión. */
     @PostMapping("/semanas/{n}/documentos")
     public String subirASemana(@PathVariable int n, @RequestParam("archivos") MultipartFile[] archivos,
                                @RequestParam(defaultValue = "") String titulo,
@@ -104,7 +106,7 @@ public class AdminController {
             String original = nombreSeguro(f);
             try {
                 String tipo = tipoPorExtension(original);
-                if (tipo == null) throw new IllegalArgumentException(original + ": formato no permitido (usa PDF, Word o Excel).");
+                if (tipo == null) throw new IllegalArgumentException(original + ": formato no permitido (usa PDF, Word, Excel, ZIP o APK).");
                 String base = original.contains(".") ? original.substring(0, original.lastIndexOf('.')) : original;
                 String t = (validos.size() == 1 && !titulo.isBlank()) ? titulo : base;
                 crearDocumento(t, tipo, f, n, "", "", borrador);
@@ -146,6 +148,39 @@ public class AdminController {
         return "redirect:/admin/documentos";
     }
 
+    // Un enlace se guarda como evidencia, sin crear un archivo físico.
+    @PostMapping("/enlaces")
+    public String crearEnlace(@RequestParam String titulo, @RequestParam String url,
+                              @RequestParam(required = false) Integer semana,
+                              @RequestParam(defaultValue = "") String descripcion,
+                              @RequestParam(defaultValue = "false") boolean borrador,
+                              @RequestParam(required = false) String volver, RedirectAttributes fl) {
+        String destino = "semanas".equals(volver) && semana != null
+                ? "redirect:/admin/semanas#semana-" + semana : "redirect:/admin/documentos";
+        try {
+            titulo = titulo.trim(); url = url.trim(); descripcion = descripcion.trim();
+            if (titulo.isEmpty() || titulo.length() > 120) throw new IllegalArgumentException("Escribe un título de hasta 120 caracteres.");
+            if (descripcion.length() > 2000) throw new IllegalArgumentException("La descripción supera los 2000 caracteres.");
+            if (semana != null && !semanas.existsById(semana)) throw new IllegalArgumentException("La semana no existe.");
+            if (url.length() > 2048) throw new IllegalArgumentException("El enlace supera los 2048 caracteres.");
+            URI uri = URI.create(url);
+            if (!("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))
+                    || uri.getHost() == null || uri.getUserInfo() != null) {
+                throw new IllegalArgumentException("Introduce un enlace HTTP o HTTPS válido, sin credenciales.");
+            }
+            Documento d = new Documento();
+            d.titulo = titulo; d.tipo = "Link"; d.url = uri.toASCIIString();
+            if (d.url.length() > 2048) throw new IllegalArgumentException("El enlace supera los 2048 caracteres.");
+            d.nombreArchivo = ""; d.nombreOriginal = ""; d.tamanoBytes = 0;
+            d.semana = semana; d.descripcion = descripcion; d.borrador = borrador;
+            docs.save(d);
+            fl.addFlashAttribute("mensaje", borrador ? "Enlace guardado como borrador." : "Enlace publicado.");
+        } catch (IllegalArgumentException e) {
+            fl.addFlashAttribute("error", "No se pudo guardar el enlace. " + e.getMessage());
+        }
+        return destino;
+    }
+
     @PostMapping("/documentos/{id}/estado")
     public String cambiarEstado(@PathVariable long id, @RequestParam(required = false) String volver, RedirectAttributes fl) {
         docs.findById(id).ifPresent(d -> { d.borrador = !d.borrador; docs.save(d); });
@@ -155,7 +190,7 @@ public class AdminController {
 
     @PostMapping("/documentos/{id}/eliminar")
     public String eliminarDocumento(@PathVariable long id, @RequestParam(required = false) String volver, RedirectAttributes fl) {
-        docs.findById(id).ifPresent(d -> { docs.delete(d); archivos.borrar(d.nombreArchivo); });
+        docs.findById(id).ifPresent(d -> { docs.delete(d); if (!d.isEnlace()) archivos.borrar(d.nombreArchivo); });
         fl.addFlashAttribute("mensaje", "Documento eliminado.");
         return volverA(volver);
     }
@@ -163,7 +198,7 @@ public class AdminController {
     @GetMapping("/archivo/{id}")
     public ResponseEntity<Resource> descargar(@PathVariable long id) throws IOException {
         Documento d = docs.findById(id).orElse(null);
-        if (d == null) return ResponseEntity.notFound().build();
+        if (d == null || d.isEnlace()) return ResponseEntity.notFound().build();
         return archivos.responder(d.nombreArchivo, d.nombreOriginal, true);
     }
 

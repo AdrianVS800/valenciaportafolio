@@ -11,7 +11,7 @@ public class ErrorAdvice {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public String demasiadoGrande(HttpServletRequest req, RedirectAttributes fl) {
-        fl.addFlashAttribute("error", "El archivo es demasiado grande (máximo 25 MB por archivo).");
+        fl.addFlashAttribute("error", "La subida supera el límite (100 MB por archivo y 250 MB por solicitud).");
         String uri = req.getRequestURI();
         if (uri.startsWith("/admin/semanas")) return "redirect:/admin/semanas";
         if (uri.startsWith("/admin/proyectos")) return "redirect:/admin/proyectos";

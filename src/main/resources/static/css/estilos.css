@@ -198,3 +198,6 @@ tr:last-child td{border-bottom:0}
 .docs-lista .acc{gap:10px}
 .subida{border:2px dashed var(--borde);border-radius:8px;padding:14px;background:#fdfbf6}
 .pager{display:flex;justify-content:space-between;gap:12px;margin-top:48px;flex-wrap:wrap}
+
+/* Nuevos tipos de evidencia */
+.icono.zip{background:#a35b15}.icono.apk{background:#247548}.icono.link{background:#285aa3}

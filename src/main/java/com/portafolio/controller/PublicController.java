@@ -86,7 +86,7 @@ public class PublicController {
     @GetMapping("/archivo/{id}")
     public ResponseEntity<Resource> archivo(@PathVariable long id) throws IOException {
         Documento d = docs.findById(id).filter(x -> !x.borrador).orElse(null);
-        if (d == null) return ResponseEntity.notFound().build();
+        if (d == null || d.isEnlace()) return ResponseEntity.notFound().build();
         return archivos.responder(d.nombreArchivo, d.nombreOriginal, true);
     }
 
